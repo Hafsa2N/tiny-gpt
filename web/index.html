@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>tiny-gpt</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header class="bar">
+    <div class="brand">
+      <span class="logo">tiny-gpt</span>
+      <span id="model-chip" class="chip"></span>
+    </div>
+    <div class="status"><i id="dot" class="dot"></i><span id="status-text">connecting…</span></div>
+    <div class="actions" id="train-actions">
+      <select id="preset" aria-label="Model size"></select>
+      <button id="reset" title="New random weights">Reset</button>
+      <button id="train" class="primary" disabled>Train</button>
+    </div>
+    <div class="actions" id="demo-actions" hidden>
+      <span class="badge" title="A pretrained model. Training is turned off here so nobody can change it for other visitors. Run the project yourself to train your own.">demo · pretrained model</span>
+      <a id="repo-link" class="btn" target="_blank" rel="noopener" hidden>Source on GitHub ↗</a>
+    </div>
+  </header>
+
+  <main class="grid">
+    <section class="card loss">
+      <header>
+        <h2>Loss</h2>
+        <div class="kpis">
+          <span><b id="k-train">–</b>train</span>
+          <span><b id="k-val">–</b>val</span>
+          <span><b id="k-lr">–</b>lr</span>
+          <span><b id="k-speed">–</b>tok/s</span>
+        </div>
+      </header>
+      <div class="fill" id="loss-wrap"><canvas id="loss"></canvas></div>
+    </section>
+
+    <section class="card arch">
+      <header><h2>Architecture</h2><span class="hint" title="Bar length = share of all parameters. The output layer reuses the token embedding (weight tying), so it adds none.">?</span></header>
+      <div id="arch"></div>
+    </section>
+
+    <section class="card samples">
+      <header><h2>Samples</h2><span class="hint" title="Text the model writes on its own every 100 steps, from an empty prompt.">?</span></header>
+      <div id="sample-now" class="sample-now"></div>
+      <ol id="sample-list" class="sample-list"></ol>
+    </section>
+
+    <section class="card play">
+      <header>
+        <h2>Prompt</h2>
+        <label class="temp" title="Low = predictable, high = adventurous">temp <output id="temp-out">0.8</output><input id="temp" type="range" min="0.1" max="1.5" step="0.1" value="0.8" /></label>
+      </header>
+      <div class="prompt-row">
+        <input id="prompt" type="text" value="Once upon a time, there was a" spellcheck="false" autocomplete="off" aria-label="Prompt" />
+        <button id="gen" disabled>Generate</button>
+      </div>
+      <div class="play-body">
+        <div id="gen-out" class="tokens out"></div>
+        <ol id="next" class="next" title="Probability of each possible next token"></ol>
+      </div>
+    </section>
+
+    <section class="card attn">
+      <header><h2>Attention</h2><span class="hint" title="Pick a head. Hover a token: arcs show which earlier tokens it reads from, thicker = more attention.">?</span></header>
+      <div class="attn-body">
+        <div id="heads" class="heads"></div>
+        <div id="arc-wrap" class="arc-wrap"><svg id="arcs"></svg></div>
+      </div>
+    </section>
+
+    <section class="card lens">
+      <header><h2>Logit lens</h2><span class="hint" title="The model's best guess for the next token, read out after each layer. Watch the guess sharpen as it moves up through the layers.">?</span></header>
+      <div id="lens" class="lens-grid"></div>
+    </section>
+
+    <section class="card tok">
+      <header>
+        <h2>Tokenizer</h2>
+        <span class="hint" title="Byte-pair encoding: start from raw bytes, then apply learned merges in order. Drag to replay them.">?</span>
+        <div class="kpis"><span><b id="t-chars">–</b>chars</span><span><b id="t-tokens">–</b>tokens</span><span><b id="t-merges">0</b>merges</span></div>
+      </header>
+      <input id="merge-slider" type="range" min="0" max="256" value="256" aria-label="Merges applied" />
+      <div id="tok-out" class="tokens"></div>
+      <div id="merge-list" class="merges"></div>
+    </section>
+  </main>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>

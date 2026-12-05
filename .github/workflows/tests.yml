@@ -1,0 +1,45 @@
+name: tests
+
+on: [push, pull_request]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install dependencies (CPU PyTorch)
+        run: |
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
+          pip install -r requirements-dev.txt
+      - name: Python tests (model, tokenizer, checkpoints, API)
+        run: python -m unittest discover -s tests -t . -v
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: JS engine gradient check
+        run: node js-engine/gradcheck.js
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build image
+        run: docker build -t tiny-gpt .
+      - name: Run the demo container and check it is safe to expose
+        run: |
+          docker run -d --name tiny-gpt --read-only --tmpfs /tmp -p 8000:8000 tiny-gpt
+          for i in $(seq 1 30); do
+            curl -sf http://localhost:8000/api/state > /dev/null && break
+            sleep 2
+          done
+          curl -sf http://localhost:8000/api/state | python -c "import json,sys; d=json.load(sys.stdin); assert d['demo'] and not d['can_train']; print('demo ok', d['step'], 'steps')"
+          curl -sf http://localhost:8000/docs > /dev/null
+          # training must be refused in demo mode
+          code=$(curl -s -o /dev/null -w "%{http_code}" -X POST -H "Content-Type: application/json" -d '{"action":"start"}' http://localhost:8000/api/train)
+          test "$code" = "403"
+          # generation must work and finish
+          curl -sf -N -X POST -H "Content-Type: application/json" -d '{"prompt":"Once","max_tokens":20}' http://localhost:8000/api/generate | tail -n 2
+          docker logs tiny-gpt

@@ -1,0 +1,14 @@
+# Runs the public demo locally, exactly as it would run when deployed.
+#   docker compose up --build      then open http://localhost:8000
+services:
+  tiny-gpt:
+    build: .
+    image: tiny-gpt
+    ports:
+      - "8000:8000"
+    environment:
+      TINYGPT_REPO_URL: ""   # e.g. https://github.com/<you>/tiny-gpt
+    read_only: true          # the demo never writes files
+    tmpfs:
+      - /tmp
+    restart: unless-stopped

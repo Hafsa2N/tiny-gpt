@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Tiny GPT: a transformer built from scratch, trained in your browser</title>
+  <meta name="description" content="A GPT written from scratch in plain JavaScript, with hand-written backpropagation. Train it live in your browser and look inside its attention heads." />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header class="top">
+    <div class="brand">
+      <h1>Tiny GPT</h1>
+      <p>The architecture behind ChatGPT, written from scratch in plain JavaScript and trained live in your browser. No libraries and no API. Every gradient is hand-derived.</p>
+    </div>
+    <div class="transport">
+      <button id="play" class="primary" disabled>▶ Train</button>
+      <button id="reset" title="Rebuild the model from random weights">Reset</button>
+      <div class="counter"><span id="steps">0</span><small>steps</small></div>
+    </div>
+  </header>
+
+  <div id="worker-error" class="alert banner" hidden>
+    This page trains the model in a background worker, and browsers block workers on pages opened straight from disk.
+    Serve the folder instead, for example <code>npx serve</code> or <code>python -m http.server</code>, then open the address it prints.
+  </div>
+
+  <main class="layout">
+    <!-- 1. setup -->
+    <section class="panel setup">
+      <div class="panel-head"><h2>1 · Data &amp; model</h2></div>
+      <label class="field">
+        <span>Training text</span>
+        <select id="corpus">
+          <option value="stories">Tiny stories (generated)</option>
+          <option value="arithmetic">Two-digit addition</option>
+          <option value="custom">Your own text</option>
+        </select>
+      </label>
+      <textarea id="text" spellcheck="false" placeholder="Paste any text you have the right to use: your notes, code, a public-domain book. At least a few thousand characters."></textarea>
+      <p id="text-stats" class="muted"></p>
+      <div class="row2">
+        <label class="field">
+          <span>Model size</span>
+          <select id="preset">
+            <option value="tiny">Tiny (fastest)</option>
+            <option value="small" selected>Small</option>
+            <option value="medium">Medium (slow)</option>
+          </select>
+        </label>
+        <label class="field">
+          <span>Learning rate</span>
+          <select id="lr">
+            <option>0.001</option><option>0.002</option><option selected>0.003</option>
+            <option>0.005</option><option>0.01</option>
+          </select>
+        </label>
+      </div>
+      <dl id="model-card" class="card"></dl>
+    </section>
+
+    <!-- 2. training -->
+    <section class="panel training">
+      <div class="panel-head">
+        <h2>2 · Training</h2>
+        <span id="speed" class="muted"></span>
+      </div>
+      <div id="chart-wrap"><canvas id="chart"></canvas></div>
+      <div class="legend">
+        <span class="sw train"></span>train loss
+        <span class="sw val"></span>validation loss
+        <span class="sw base"></span>random guessing
+      </div>
+      <dl class="stats">
+        <div><dt>Train loss</dt><dd id="train-loss">–</dd></div>
+        <div><dt>Validation loss</dt><dd id="val-loss">–</dd></div>
+        <div><dt>Perplexity</dt><dd id="ppl" title="e^loss: how many characters the model is effectively choosing between">–</dd></div>
+      </dl>
+    </section>
+
+    <!-- samples -->
+    <section class="panel samples">
+      <div class="panel-head">
+        <h2>What it writes as it learns</h2>
+        <span class="muted">every 100 steps</span>
+      </div>
+      <ol id="samples"></ol>
+    </section>
+
+    <!-- 3. inspector -->
+    <section class="panel inspector">
+      <div class="panel-head">
+        <h2>3 · Look inside</h2>
+        <span class="muted">Updates live while training</span>
+      </div>
+
+      <div class="prompt-row">
+        <input id="prompt" type="text" spellcheck="false" autocomplete="off" aria-label="Prompt" />
+        <label class="temp">Temperature <output id="temp-out">0.8</output>
+          <input id="temp" type="range" min="0.1" max="2" step="0.1" value="0.8" />
+        </label>
+        <button id="generate" disabled>Generate</button>
+      </div>
+      <p id="prompt-note" class="muted"></p>
+      <pre id="gen-out" class="gen" hidden></pre>
+
+      <div class="inspect-grid">
+        <div class="block">
+          <h3>Next character</h3>
+          <p class="muted">The model's probabilities for what comes after your prompt.</p>
+          <ol id="probs" class="probs"></ol>
+        </div>
+
+        <div class="block">
+          <h3>Attention</h3>
+          <p class="muted">Pick a head. Each row is a character, and the bright cells show which earlier characters it looks at. Hover over the text to choose a row.</p>
+          <div id="heads" class="heads"></div>
+          <div id="attn-text" class="attn-text"></div>
+          <div id="attn-wrap"><canvas id="attn"></canvas></div>
+        </div>
+
+        <div class="block">
+          <h3>Embeddings</h3>
+          <p class="muted">Each character's learned vector, projected to 2D. Characters the model treats alike drift together.</p>
+          <div id="emb-wrap"><canvas id="emb"></canvas></div>
+          <div class="legend small" id="emb-legend"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <section class="explain">
+    <h2>How a GPT works</h2>
+    <ol class="pipeline">
+      <li><b>Tokens.</b> Text becomes numbers. Here each character is one token, so the vocabulary is just the distinct characters in the text.</li>
+      <li><b>Embeddings.</b> Each token looks up a learned vector, and a second vector encodes its position. Their sum is what flows through the network.</li>
+      <li><b>Self-attention.</b> Each position builds a <i>query</i> and compares it with the <i>keys</i> of every earlier position. The scores, after softmax, decide how much of each earlier <i>value</i> to mix in. Several heads do this in parallel, each free to learn a different pattern. A mask stops anyone looking at the future.</li>
+      <li><b>MLP.</b> A small two-layer network then processes each position on its own. Residual connections and LayerNorm keep the signal stable as blocks stack up.</li>
+      <li><b>Next-token prediction.</b> The final vector is scored against every token in the vocabulary, and softmax turns the scores into probabilities. The loss is how surprised the model was by the real next character.</li>
+      <li><b>Backpropagation.</b> Every operation above has a hand-written backward function in <code>src/gpt.js</code>. They run in reverse to give each of the parameters a gradient, and AdamW nudges them all. A gradient check in <code>tests/</code> proves the math against numerical derivatives.</li>
+    </ol>
+
+    <h2>What to watch for</h2>
+    <ul class="watch">
+      <li><b>The loss starts at random guessing.</b> An untrained model spreads its bets evenly, so the first loss is about ln(vocabulary size). Everything below that dashed line is learned.</li>
+      <li><b>Learning comes in stages.</b> Samples go from random characters, to spaces and common letters, to real words, to sentence patterns. Each stage shows up as a step down in the loss curve.</li>
+      <li><b>Heads specialize.</b> After a few hundred steps, compare the heads. Some attend mostly to the previous character. Others look back to the start of the word or to an earlier name.</li>
+      <li><b>Embeddings organize themselves.</b> Nobody told the model what a vowel or a digit is, yet similar characters tend to cluster.</li>
+      <li><b>Arithmetic is hard.</b> On two-digit addition the model learns the format and roughly the right size of the answer quickly. Exact carrying takes far longer. Validation uses sums it has never seen, so it can't just memorize them.</li>
+      <li><b>Temperature.</b> Low temperature picks the most likely character every time, which is safe and repetitive. High temperature takes more chances.</li>
+    </ul>
+  </section>
+
+  <footer>
+    Built from scratch: <code>src/gpt.js</code> (the transformer and its backprop), <code>src/trainer.js</code> (training and sampling), <code>src/worker.js</code> (background thread), <code>src/app.js</code> (this page).
+  </footer>
+
+  <script src="src/gpt.js"></script>
+  <script src="src/corpus.js"></script>
+  <script src="src/app.js"></script>
+</body>
+</html>

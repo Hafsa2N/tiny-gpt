@@ -4,7 +4,7 @@
 #
 # The container runs in demo mode: it never trains, resets or writes files, so
 # visitors can't change the model or affect each other. To train, run the
-# project directly with `python serve.py` (see README).
+# project directly with `python serve.py` (see README). 
 FROM python:3.12-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \

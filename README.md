@@ -1,6 +1,6 @@
 # tiny-gpt
 
-**[▶ Live demo](https://tiny-gpt.onrender.com)** · [API docs](https://tiny-gpt.onrender.com/docs)  *(free hosting: the first visit after a quiet spell takes about a minute to wake up)*
+**[▶ Live demo](https://tiny-gpt.onrender.com)** · [API docs](https://tiny-gpt.onrender.com/docs)  *(free hosting)*
 
 A small GPT built from scratch with the same stack AI labs use (**Python + PyTorch**), served by a **FastAPI** streaming backend to a live dashboard and packaged with **Docker**. You can see inside it while it trains: attention heads, the logit lens, a BPE tokenizer and token-by-token generation.
 
